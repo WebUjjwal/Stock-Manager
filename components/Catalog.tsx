@@ -25,7 +25,10 @@ export default function Catalog({
   const [filter, setFilter] = useState<Filter>("all");
   const [category, setCategory] = useState("all");
 
-  const categories = useMemo(() => Array.from(new Set(articles.map((a) => a.category))), [articles]);
+  const categories = useMemo(
+    () => Array.from(new Set(articles.map((a) => a.category))),
+    [articles],
+  );
 
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -33,7 +36,10 @@ export default function Catalog({
       if (category !== "all" && a.category !== category) return false;
       if (filter !== "all" && getState(a) !== filter) return false;
       if (!q) return true;
-      return a.name.toLowerCase().includes(q) || a.variants.some((v) => v.colour.toLowerCase().includes(q));
+      return (
+        a.name.toLowerCase().includes(q) ||
+        a.variants.some((v) => v.colour.toLowerCase().includes(q))
+      );
     });
   }, [articles, query, filter, category]);
 
@@ -57,7 +63,9 @@ export default function Catalog({
               onClick={() => setCategory(c)}
               aria-pressed={category === c}
               className={`shrink-0 rounded-full px-4 py-2 text-sm font-semibold transition ${
-                category === c ? "bg-brand text-white" : "bg-white text-brand ring-1 ring-brand/30 hover:ring-brand"
+                category === c
+                  ? "bg-brand text-white"
+                  : "bg-white text-brand ring-1 ring-brand/30 hover:ring-brand"
               }`}
             >
               {c === "all" ? "All categories" : c}
@@ -93,9 +101,13 @@ export default function Catalog({
           No articles match. Clear the search or pick another filter.
         </div>
       ) : (
-        <div className="mt-3 grid grid-cols-1 gap-3 min-[480px]:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        <div className="mt-3 grid grid-cols-2 gap-3 min-[480px]:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {visible.map((a) => (
-            <ProductCard key={`${a.category}-${a.name}`} article={a} onBook={onBook} />
+            <ProductCard
+              key={`${a.category}-${a.name}`}
+              article={a}
+              onBook={onBook}
+            />
           ))}
         </div>
       )}
