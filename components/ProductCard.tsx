@@ -1,8 +1,8 @@
 "use client";
 /* eslint-disable @next/next/no-img-element */
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { CatalogArticle } from "@/lib/types";
-import { getState } from "@/lib/stock";
+import { getState, type StockState } from "@/lib/stock";
 
 const IMG_CLASS = {
   available: "",
@@ -57,13 +57,36 @@ function DummyShoe({ name, sub }: { name: string; sub?: string }) {
           d="M14 84 V68 C14 62 18 58 24 57 L58 51 C70 41 82 31 96 31 L112 34 C118 49 128 57 143 61 L178 69 C189 72 194 78 194 84 Z"
           fill={`hsl(${h} 40% 48%)`}
         />
-        <path d="M60 52 L96 40 M70 62 L104 50 M84 70 L116 58" stroke="#fff" strokeOpacity=".7" strokeWidth="3" strokeLinecap="round" />
-        <rect x="10" y="82" width="188" height="14" rx="7" fill={`hsl(${h} 30% 28%)`} />
+        <path
+          d="M60 52 L96 40 M70 62 L104 50 M84 70 L116 58"
+          stroke="#fff"
+          strokeOpacity=".7"
+          strokeWidth="3"
+          strokeLinecap="round"
+        />
+        <rect
+          x="10"
+          y="82"
+          width="188"
+          height="14"
+          rx="7"
+          fill={`hsl(${h} 30% 28%)`}
+        />
       </svg>
-      <span className="font-display text-xl font-bold" style={{ color: `hsl(${h} 40% 30%)` }}>
+      <span
+        className="font-display text-xl font-bold"
+        style={{ color: `hsl(${h} 40% 30%)` }}
+      >
         {name}
       </span>
-      {sub && <span className="text-sm font-medium" style={{ color: `hsl(${h} 35% 35%)` }}>{sub}</span>}
+      {sub && (
+        <span
+          className="text-sm font-medium"
+          style={{ color: `hsl(${h} 35% 35%)` }}
+        >
+          {sub}
+        </span>
+      )}
     </div>
   );
 }
@@ -73,28 +96,69 @@ const inr = (n: number) => "₹" + n.toLocaleString("en-IN");
 export default function ProductCard({
   article,
   onBook,
+  highlight = "",
 }: {
   article: CatalogArticle;
   onBook: (a: CatalogArticle) => void;
+  highlight?: string;
 }) {
-  const [sel, setSel] = useState<number | null>(null);
+  // undefined = user ne haath nahi lagaya (search wala auto-select chalega)
+  const [userSel, setUserSel] = useState<number | null | undefined>(undefined);
+  useEffect(() => setUserSel(undefined), [highlight]);
+
+  const auto = useMemo(() => {
+    const q = highlight.trim().toLowerCase();
+    if (!q || article.name.toLowerCase().includes(q)) return null;
+    const i = article.variants.findIndex((v) =>
+      v.colour.toLowerCase().includes(q),
+    );
+    return i >= 0 ? i : null;
+  }, [highlight, article]);
+
+  const sel = userSel === undefined ? auto : userSel;
   const variant = sel !== null ? article.variants[sel] : undefined;
 
   const view: View = variant ?? article;
-  const state = getState(view);
   const canBook = article.available > 0;
+  const articleState = getState(article);
 
-  const imgUrl = variant?.imageUrl || article.imageUrl;
+  // Colour select nahi hai to pehle wo colour jiska stock hai aur photo hai; warna koi bhi photo
+  const defaultVariant =
+    article.variants.find((v) => v.stock > 0 && v.imageUrl) ??
+    article.variants.find((v) => v.imageUrl);
+  const shown = variant ?? defaultVariant;
+  const imgUrl = shown?.imageUrl ?? "";
+
+  // Photo ka asli state: jis colour ki photo dikh rahi hai, usi ka stock dekho
+  const state: StockState = variant
+    ? getState(variant)
+    : shown && shown.stock <= 0
+      ? "out"
+      : articleState;
+  const showBanner = variant
+    ? getState(variant) === "out"
+    : articleState === "out";
+  const photoColourOut =
+    !variant && !!shown && shown.stock <= 0 && articleState !== "out";
+
   const price =
-    article.priceMin === article.priceMax ? inr(article.priceMin) : `${inr(article.priceMin)} – ${inr(article.priceMax)}`;
+    article.priceMin === article.priceMax
+      ? inr(article.priceMin)
+      : `${inr(article.priceMin)} – ${inr(article.priceMax)}`;
 
-  // Sizes: selected colour ke, warna saare colours ke milake. Jin sizes ka stock kahin nahi wo hide.
   const sizes = useMemo(() => {
     const src = variant ? [variant] : article.variants;
     return article.sizeLabels
       .map((label) => {
-        const stock = src.reduce((a, v) => a + (v.sizes.find((s) => s.label === label)?.stock ?? 0), 0);
-        const available = src.reduce((a, v) => a + (v.sizes.find((s) => s.label === label)?.available ?? 0), 0);
+        const stock = src.reduce(
+          (a, v) => a + (v.sizes.find((s) => s.label === label)?.stock ?? 0),
+          0,
+        );
+        const available = src.reduce(
+          (a, v) =>
+            a + (v.sizes.find((s) => s.label === label)?.available ?? 0),
+          0,
+        );
         return { label, stock, available };
       })
       .filter((s) => s.stock > 0);
@@ -106,7 +170,7 @@ export default function ProductCard({
         {imgUrl ? (
           <img
             src={imgUrl}
-            alt={`${article.name}${variant ? " " + variant.colour : ""}`}
+            alt={`${article.name}${shown ? " " + shown.colour : ""}`}
             loading="lazy"
             className={`h-full w-full object-cover ${IMG_CLASS[state]}`}
           />
@@ -121,7 +185,12 @@ export default function ProductCard({
         <div className="absolute bottom-2 left-2">
           <Badge v={view} />
         </div>
-        {state === "out" && (
+        {showBanner && (
+          <div className="absolute inset-x-0 top-1/2 -translate-y-1/2 -rotate-6 bg-black/85 py-2 text-center text-base font-extrabold tracking-wider text-white">
+            OUT OF STOCK
+          </div>
+        )}
+        {photoColourOut && shown && (
           <div className="absolute inset-x-0 top-1/2 -translate-y-1/2 -rotate-6 bg-black/85 py-2 text-center text-base font-extrabold tracking-wider text-white">
             OUT OF STOCK
           </div>
@@ -130,7 +199,9 @@ export default function ProductCard({
 
       <div className="flex flex-1 flex-col gap-2 p-3">
         <div className="flex items-baseline justify-between gap-2">
-          <h3 className="font-display text-lg font-semibold leading-tight">{article.name}</h3>
+          <h3 className="font-display text-lg font-semibold leading-tight">
+            {article.name}
+          </h3>
           <span className="font-display text-base font-semibold">{price}</span>
         </div>
 
@@ -145,16 +216,16 @@ export default function ProductCard({
               const tone = active
                 ? "border-ink bg-ink text-white"
                 : st === "out"
-                ? "border-line bg-neutral-100 text-neutral-400 line-through"
-                : st === "booked"
-                ? "border-line bg-white text-neutral-400"
-                : "border-line bg-white text-ink";
+                  ? "border-line bg-neutral-100 text-neutral-400 line-through"
+                  : st === "booked"
+                    ? "border-line bg-white text-neutral-400"
+                    : "border-line bg-white text-ink";
               return (
                 <button
                   key={`${v.colour}-${i}`}
                   type="button"
                   aria-pressed={active}
-                  onClick={() => setSel(active ? null : i)}
+                  onClick={() => setUserSel(active ? null : i)}
                   className={`rounded-full border px-2.5 py-1 text-xs font-medium ${tone}`}
                 >
                   {v.colour}
@@ -177,7 +248,9 @@ export default function ProductCard({
                 <span
                   key={s.label}
                   className={`rounded-md border px-2 py-1 text-xs font-medium ${
-                    s.available > 0 ? "border-ok/40 bg-ok/10 text-ok" : "border-line bg-neutral-100 text-neutral-400"
+                    s.available > 0
+                      ? "border-ok/40 bg-ok/10 text-ok"
+                      : "border-line bg-neutral-100 text-neutral-400"
                   }`}
                 >
                   {s.label} · {s.available}
@@ -193,7 +266,11 @@ export default function ProductCard({
           onClick={() => onBook(article)}
           className="mt-auto rounded-lg bg-brand px-3 py-2 text-sm font-semibold text-white transition hover:bg-brand/90 disabled:cursor-not-allowed disabled:bg-neutral-200 disabled:text-neutral-500"
         >
-          {canBook ? "Book order" : getState(article) === "out" ? "Out of stock" : "Fully booked"}
+          {canBook
+            ? "Book order"
+            : articleState === "out"
+              ? "Out of stock"
+              : "Fully booked"}
         </button>
       </div>
     </article>

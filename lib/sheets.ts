@@ -120,13 +120,25 @@ export function parseStock(values: unknown[][], tab: string): VariantRow[] {
       article: name,
       colour,
       price: iPrice >= 0 ? num(row[iPrice]) : 0,
-      imageUrl: iImg >= 0 ? str(row[iImg]) : "",
+      imageUrl: iImg >= 0 ? toImageUrl(str(row[iImg])) : "",
       sizes,
       totalCol: iTotal >= 0 ? colLetter(iTotal) : null,
       total: iTotal >= 0 ? num(row[iTotal]) : sizes.reduce((a, s) => a + s.stock, 0),
     });
   }
   return out;
+}
+
+export function toImageUrl(raw: string): string {
+  let u = raw.trim();
+  if (!u) return "";
+  const f = u.match(/^=\s*IMAGE\(\s*"([^"]+)"/i);
+  if (f) u = f[1];
+  const m =
+    u.match(/drive\.google\.com\/file\/d\/([\w-]+)/) ||
+    u.match(/drive\.google\.com\/(?:open|uc|thumbnail)\?(?:[^#]*&)?id=([\w-]+)/);
+  if (m) return `https://lh3.googleusercontent.com/d/${m[1]}`;
+  return u;
 }
 
 export async function readAll(): Promise<{ variants: VariantRow[]; orders: OrderRow[] }> {

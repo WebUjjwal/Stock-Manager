@@ -107,6 +107,7 @@ export default function Catalog({
               key={`${a.category}-${a.name}`}
               article={a}
               onBook={onBook}
+              highlight={query}
             />
           ))}
         </div>
