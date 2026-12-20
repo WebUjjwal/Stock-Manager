@@ -4,6 +4,8 @@ import { useEffect, useMemo, useState } from "react";
 import type { CatalogArticle } from "@/lib/types";
 import { getState, type StockState } from "@/lib/stock";
 
+import ImageLightbox from "./ImageLightbox";
+
 const IMG_CLASS = {
   available: "",
   partial: "",
@@ -47,6 +49,7 @@ function hueOf(s: string) {
 /** Jab tak photo nahi hai: har article ka alag rang wala dummy shoe. */
 function DummyShoe({ name, sub }: { name: string; sub?: string }) {
   const h = hueOf(name);
+
   return (
     <div
       className="flex h-full flex-col items-center justify-center gap-2 p-4"
@@ -164,9 +167,22 @@ export default function ProductCard({
       .filter((s) => s.stock > 0);
   }, [article, variant]);
 
+  const [zoom, setZoom] = useState(false);
   return (
     <article className="flex flex-col overflow-hidden rounded-xl border border-line bg-white">
-      <div className="relative aspect-square bg-neutral-100">
+      <div
+        className="relative aspect-square cursor-zoom-in bg-neutral-100"
+        role="button"
+        tabIndex={0}
+        aria-label={`${article.name} photo bada karke dekho`}
+        onClick={() => setZoom(true)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            setZoom(true);
+          }
+        }}
+      >
         {imgUrl ? (
           <img
             src={imgUrl}
@@ -273,6 +289,14 @@ export default function ProductCard({
               : "Fully booked"}
         </button>
       </div>
+      {zoom && (
+        <ImageLightbox
+          article={article}
+          startIndex={sel}
+          onClose={() => setZoom(false)}
+          fallback={(sub) => <DummyShoe name={article.name} sub={sub} />}
+        />
+      )}
     </article>
   );
 }
