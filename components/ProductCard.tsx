@@ -122,8 +122,10 @@ export default function ProductCard({
   const variant = sel !== null ? article.variants[sel] : undefined;
 
   const view: View = variant ?? article;
-  const canBook = article.available > 0;
   const articleState = getState(article);
+  // Colour select hai to usi colour ka stock dekho, warna poore article ka
+  const bookState = getState(view);
+  const canBook = view.available > 0;
 
   // Colour select nahi hai to pehle wo colour jiska stock hai aur photo hai; warna koi bhi photo
   const defaultVariant =
@@ -201,11 +203,11 @@ export default function ProductCard({
         <div className="absolute bottom-2 right-2 font-medium">
           <Badge v={view} />
         </div>
-        {showBanner && (
+        {/* {showBanner && (
           <div className="absolute inset-x-0 top-1/2 -translate-y-1/2 -rotate-6 bg-black/85 py-2 text-center text-base font-extrabold tracking-wider text-white">
             OUT OF STOCK
           </div>
-        )}
+        )} */}
         {photoColourOut && shown && (
           <div className="absolute inset-x-0 top-1/2 -translate-y-1/2 -rotate-6 bg-black/85 py-2 text-center text-base font-extrabold tracking-wider text-white">
             OUT OF STOCK
@@ -284,7 +286,7 @@ export default function ProductCard({
         >
           {canBook
             ? "Book order"
-            : articleState === "out"
+            : bookState === "out"
               ? "Out of stock"
               : "Fully booked"}
         </button>

@@ -78,7 +78,7 @@ export default function ImageLightbox({
           )}
 
           {state === "out" && (
-            <div className="absolute inset-x-0 top-1/2 -translate-y-1/2 -rotate-6 bg-black/85 py-2 text-center text-lg font-extrabold tracking-wider text-white">
+            <div className="absolute left-2 top-2 rounded-full bg-white/90 px-2.5 py-1 text-xs font-semibold text-brand shadow">
               OUT OF STOCK
             </div>
           )}
