@@ -198,7 +198,7 @@ export default function ProductCard({
         <span className="absolute left-2 top-2 rounded-full bg-white/90 px-2.5 py-1 text-xs font-semibold text-brand shadow">
           {article.category}
         </span>
-        <div className="absolute bottom-2 left-2">
+        <div className="absolute bottom-2 right-2 font-medium">
           <Badge v={view} />
         </div>
         {showBanner && (
