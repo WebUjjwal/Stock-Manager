@@ -30,6 +30,7 @@ export default function ImageLightbox({
 
   const [idx, setIdx] = useState<number | null>(startIndex ?? defaultIdx);
   const closeRef = useRef<HTMLButtonElement>(null);
+  const chipRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
 
@@ -45,6 +46,16 @@ export default function ImageLightbox({
       document.body.style.overflow = prev;
     };
   }, []);
+
+  // Mobile: chuna hua colour slide row me beech me aa jaye
+  useEffect(() => {
+    if (idx === null) return;
+    chipRefs.current[idx]?.scrollIntoView({
+      inline: "center",
+      block: "nearest",
+      behavior: "smooth",
+    });
+  }, [idx]);
 
   const variant = idx !== null ? article.variants[idx] : undefined;
   const state = variant ? getState(variant) : getState(article);
@@ -62,16 +73,16 @@ export default function ImageLightbox({
         aria-label={`${article.name} photos`}
         className="flex max-h-[94vh] w-full max-w-xl flex-col overflow-y-auto rounded-2xl bg-white"
       >
-        <div className="relative bg-neutral-100 overflow-hidden">
+        <div className="relative overflow-hidden bg-neutral-100">
           {variant?.imageUrl ? (
             <img
               src={variant.imageUrl}
               alt={`${article.name} ${variant.colour}`}
-              className={`mx-auto max-h-[62vh] w-full object-contain ${IMG_CLASS[state]}`}
+              className={`mx-auto max-h-[42vh] w-full object-cover md:object-contain sm:max-h-[62vh] ${IMG_CLASS[state]}`}
             />
           ) : (
             <div
-              className={`aspect-square max-h-[62vh] w-full ${IMG_CLASS[state]}`}
+              className={`aspect-square max-h-[42vh] w-full sm:max-h-[62vh] ${IMG_CLASS[state]}`}
             >
               {fallback(variant?.colour)}
             </div>
@@ -126,10 +137,19 @@ export default function ImageLightbox({
             </span>
           </div>
 
-          <p className="mb-1 mt-3 text-xs font-medium uppercase tracking-wide text-neutral-500">
-            Colours ({article.variants.length})
-          </p>
-          <div className="flex flex-wrap gap-1.5">
+          <div className="mb-1 mt-3 flex items-center justify-between">
+            <p className="text-xs font-medium uppercase tracking-wide text-neutral-500">
+              Colours ({article.variants.length})
+            </p>
+            {article.variants.length > 2 && (
+              <span className="text-[11px] text-neutral-400 sm:hidden">
+                swipe ← →
+              </span>
+            )}
+          </div>
+
+          {/* Mobile: left-right slide. Desktop (sm+): normal wrap */}
+          <div className="-mx-4 flex snap-x snap-mandatory gap-1.5 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0 [&::-webkit-scrollbar]:hidden">
             {article.variants.map((v, i) => {
               const st = getState(v);
               const active = idx === i;
@@ -143,10 +163,13 @@ export default function ImageLightbox({
               return (
                 <button
                   key={`${v.colour}-${i}`}
+                  ref={(el) => {
+                    chipRefs.current[i] = el;
+                  }}
                   type="button"
                   aria-pressed={active}
                   onClick={() => setIdx(i)}
-                  className={`rounded-full border px-3 py-1.5 text-sm font-medium ${tone}`}
+                  className={`shrink-0 snap-start whitespace-nowrap rounded-full border px-3 py-1.5 text-sm font-medium ${tone}`}
                 >
                   {v.colour}
                   {st === "out" ? "" : ` · ${v.available}`}
