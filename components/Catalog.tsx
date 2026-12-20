@@ -101,7 +101,7 @@ export default function Catalog({
           No articles match. Clear the search or pick another filter.
         </div>
       ) : (
-        <div className="mt-3 grid grid-cols-2 gap-3 min-[480px]:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        <div className="mt-3 grid grid-cols gap-3 min-[480px]:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {visible.map((a) => (
             <ProductCard
               key={`${a.category}-${a.name}`}
