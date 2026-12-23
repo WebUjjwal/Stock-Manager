@@ -1,8 +1,8 @@
 "use client";
 /* eslint-disable @next/next/no-img-element */
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { CatalogArticle } from "@/lib/types";
-import { getState, type StockState } from "@/lib/stock";
+import { getState } from "@/lib/stock";
 
 import ImageLightbox from "./ImageLightbox";
 
@@ -105,10 +105,11 @@ export default function ProductCard({
   onBook: (a: CatalogArticle) => void;
   highlight?: string;
 }) {
-  // undefined = user ne haath nahi lagaya (search wala auto-select chalega)
-  const [userSel, setUserSel] = useState<number | null | undefined>(undefined);
+  // undefined = user ne abhi koi colour nahi chuna
+  const [userSel, setUserSel] = useState<number | undefined>(undefined);
   useEffect(() => setUserSel(undefined), [highlight]);
 
+  // Search se match hone wala colour
   const auto = useMemo(() => {
     const q = highlight.trim().toLowerCase();
     if (!q || article.name.toLowerCase().includes(q)) return null;
@@ -118,33 +119,51 @@ export default function ProductCard({
     return i >= 0 ? i : null;
   }, [highlight, article]);
 
-  const sel = userSel === undefined ? auto : userSel;
+  // Default colour: photo wala, jisme booking ho sakti ho usko pehle
+  const defaultIndex = useMemo(() => {
+    const vs = article.variants;
+    let i = vs.findIndex((v) => v.available > 0 && v.imageUrl);
+    if (i < 0) i = vs.findIndex((v) => v.stock > 0 && v.imageUrl);
+    if (i < 0) i = vs.findIndex((v) => v.imageUrl);
+    if (i < 0) i = vs.findIndex((v) => v.available > 0);
+    if (i < 0 && vs.length > 0) i = 0;
+    return i >= 0 ? i : null;
+  }, [article]);
+
+  const sel = userSel ?? auto ?? defaultIndex;
   const variant = sel !== null ? article.variants[sel] : undefined;
 
   const view: View = variant ?? article;
-  const articleState = getState(article);
-  // Colour select hai to usi colour ka stock dekho, warna poore article ka
-  const bookState = getState(view);
+  const viewState = getState(view);
   const canBook = view.available > 0;
 
-  // Colour select nahi hai to pehle wo colour jiska stock hai aur photo hai; warna koi bhi photo
-  const defaultVariant =
-    article.variants.find((v) => v.stock > 0 && v.imageUrl) ??
-    article.variants.find((v) => v.imageUrl);
-  const shown = variant ?? defaultVariant;
-  const imgUrl = shown?.imageUrl ?? "";
+  const imgUrl = variant?.imageUrl ?? "";
+  const colourOut = viewState === "out";
 
-  // Photo ka asli state: jis colour ki photo dikh rahi hai, usi ka stock dekho
-  const state: StockState = variant
-    ? getState(variant)
-    : shown && shown.stock <= 0
-      ? "out"
-      : articleState;
-  const showBanner = variant
-    ? getState(variant) === "out"
-    : articleState === "out";
-  const photoColourOut =
-    !variant && !!shown && shown.stock <= 0 && articleState !== "out";
+  // Jis URL ki photo load ho chuki hai; alag hai to loading dikhao
+  const [loadedUrl, setLoadedUrl] = useState("");
+  const loading = !!imgUrl && loadedUrl !== imgUrl;
+
+  const [zoom, setZoom] = useState(false);
+  const cardRef = useRef<HTMLElement>(null);
+
+  // Card screen ke paas aate hi saare colours ki photo pehle se load karo
+  useEffect(() => {
+    const el = cardRef.current;
+    if (!el) return;
+    const io = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry.isIntersecting) return;
+        io.disconnect();
+        article.variants.forEach((v) => {
+          if (v.imageUrl) new window.Image().src = v.imageUrl;
+        });
+      },
+      { rootMargin: "200px" },
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, [article]);
 
   const price =
     article.priceMin === article.priceMax
@@ -169,14 +188,17 @@ export default function ProductCard({
       .filter((s) => s.stock > 0);
   }, [article, variant]);
 
-  const [zoom, setZoom] = useState(false);
   return (
-    <article className="flex flex-col overflow-hidden rounded-xl border border-line bg-white">
+    <article
+      ref={cardRef}
+      className="flex flex-col overflow-hidden rounded-xl border border-line bg-white"
+    >
       <div
         className="relative aspect-square cursor-zoom-in bg-neutral-100"
         role="button"
         tabIndex={0}
         aria-label={`${article.name} photo bada karke dekho`}
+        aria-busy={loading}
         onClick={() => setZoom(true)}
         onKeyDown={(e) => {
           if (e.key === "Enter" || e.key === " ") {
@@ -186,14 +208,31 @@ export default function ProductCard({
         }}
       >
         {imgUrl ? (
-          <img
-            src={imgUrl}
-            alt={`${article.name}${shown ? " " + shown.colour : ""}`}
-            loading="lazy"
-            className={`h-full w-full object-cover ${IMG_CLASS[state]}`}
-          />
+          <>
+            {loading && (
+              <div className="absolute inset-0 flex animate-pulse flex-col items-center justify-center gap-2 bg-neutral-200">
+                <span className="h-8 w-8 animate-spin rounded-full border-4 border-neutral-400 border-t-transparent" />
+                <span className="text-xs font-medium text-neutral-500">
+                  Loading...
+                </span>
+              </div>
+            )}
+            <img
+              key={imgUrl}
+              ref={(el) => {
+                // Photo pehle hi load ho chuki ho to onLoad nahi chalta
+                if (el?.complete && el.naturalWidth) setLoadedUrl(imgUrl);
+              }}
+              src={imgUrl}
+              alt={`${article.name} ${variant?.colour ?? ""}`}
+              loading="lazy"
+              onLoad={() => setLoadedUrl(imgUrl)}
+              onError={() => setLoadedUrl(imgUrl)}
+              className={`h-full w-full object-cover ${IMG_CLASS[viewState]} ${loading ? "invisible" : ""}`}
+            />
+          </>
         ) : (
-          <div className={`h-full ${IMG_CLASS[state]}`}>
+          <div className={`h-full ${IMG_CLASS[viewState]}`}>
             <DummyShoe name={article.name} sub={variant?.colour} />
           </div>
         )}
@@ -203,13 +242,8 @@ export default function ProductCard({
         <div className="absolute bottom-2 right-2 font-medium">
           <Badge v={view} />
         </div>
-        {/* {showBanner && (
-          <div className="absolute inset-x-0 top-1/2 -translate-y-1/2 -rotate-6 bg-black/85 py-2 text-center text-base font-extrabold tracking-wider text-white">
-            OUT OF STOCK
-          </div>
-        )} */}
-        {photoColourOut && shown && (
-          <div className="absolute inset-x-0 top-1/2 -translate-y-1/2 -rotate-6 bg-black/85 py-2 text-center text-base font-extrabold tracking-wider text-white">
+        {colourOut && (
+          <div className="absolute right-2 bottom-2 rounded-full bg-black/70 px-2.5 py-1 text-[10px] font-semibold text-white shadow">
             OUT OF STOCK
           </div>
         )}
@@ -243,7 +277,7 @@ export default function ProductCard({
                   key={`${v.colour}-${i}`}
                   type="button"
                   aria-pressed={active}
-                  onClick={() => setUserSel(active ? null : i)}
+                  onClick={() => setUserSel(i)}
                   className={`rounded-full border px-2.5 py-1 text-xs font-medium ${tone}`}
                 >
                   {v.colour}
@@ -286,7 +320,7 @@ export default function ProductCard({
         >
           {canBook
             ? "Book order"
-            : bookState === "out"
+            : viewState === "out"
               ? "Out of stock"
               : "Fully booked"}
         </button>
